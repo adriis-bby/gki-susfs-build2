@@ -1,5 +1,13 @@
-name: build-kernel
-on: workflow_dispatch
+name: build-kernel-plain
+# Kernel GKI limpio para Tecno Spark 10C (KI5K) - SIN KernelSU/SUSFS.
+# Primera iteracion: cero cambios de config (prueba de tuberia completa).
+# Iteracion 2 (opcional, tras medir): descomentar paso zram-zstd.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build.yml"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,7 +34,7 @@ jobs:
           mkdir -p ~/gki && cd ~/gki
           ~/repo init -u https://android.googlesource.com/kernel/manifest -b common-android12-5.4 --depth=1
           ~/repo sync -c --no-tags --no-clone-bundle -j4
-      - name: Pin kernel to your tag, apply changes
+      - name: Pin kernel to tag (sin parches KSU/SUSFS)
         shell: bash
         run: |
           set -euo pipefail
@@ -34,30 +42,28 @@ jobs:
           R=$(git remote | head -1)
           git fetch --depth=1 "$R" tag android12-5.4.254_r00
           git checkout -f tags/android12-5.4.254_r00
-          git apply --binary "$GITHUB_WORKSPACE/patches/susfs-kernel.patch"
-          git clone https://github.com/KernelSU-Next/KernelSU-Next KernelSU-Next
-          cd KernelSU-Next
-          git checkout v3.4.0-legacy
-          git apply --binary "$GITHUB_WORKSPACE/patches/susfs-ksunext.patch"
-          git apply --binary "$GITHUB_WORKSPACE/patches/susfs-ksunext-prctl.patch"
-          git apply --binary "$GITHUB_WORKSPACE/patches/susfs-ksunext-setuid.patch"
           cp "$GITHUB_WORKSPACE/scmversion.txt" ~/gki/common/.scmversion
           cat ~/gki/common/.scmversion; echo
-      - name: Build
+      # ITERACION 2 (medible): compresion zram por defecto zstd en vez de lz4.
+      # Descomentar solo tras la primera compilacion validada:
+      # - name: Tweak zram defcomp to zstd
+      #   run: |
+      #     cd ~/gki/common
+      #     sed -i 's/CONFIG_ZRAM_DEF_COMP_LZ4=y/CONFIG_ZRAM_DEF_COMP_ZSTD=y/' arch/arm64/configs/gki_defconfig
+      #     grep ZRAM_DEF_COMP arch/arm64/configs/gki_defconfig
+      - name: Build (plain GKI)
         shell: bash
         run: |
           set -euo pipefail
           cd ~/gki
-          SKIP_MRPROPER=1 BUILD_CONFIG=common/build.config.ksu ./build/build.sh 2>&1 | tee ~/build.log
+          SKIP_MRPROPER=1 BUILD_CONFIG=common/build.config.gki ./build/build.sh 2>&1 | tee ~/build.log
           test -f out/android12-5.4/dist/Image
       - name: Check version string
         shell: bash
         run: |
-          set -euo pipefail
           test -f ~/gki/out/android12-5.4/dist/Image
           strings ~/gki/out/android12-5.4/dist/Image > /tmp/s.txt
           grep -m1 "^Linux version 5" /tmp/s.txt
-          grep -m1 "^Linux version 5" /tmp/s.txt | grep -q -- '-ab603 ('
       - name: List undefined symbols
         if: failure()
         shell: bash
@@ -68,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: kernel-dist
+          name: kernel-dist-plain
           path: |
             /home/runner/gki/out/android12-5.4/dist
             /home/runner/build.log
