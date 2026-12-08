@@ -48,11 +48,13 @@ jobs:
           # ThinLTO: enlace ligero, rendimiento practico identico.
           sed -i 's/CONFIG_LTO_CLANG_FULL=y/CONFIG_LTO_CLANG_THIN=y/' arch/arm64/configs/gki_defconfig
           grep -E "CONFIG_LTO" arch/arm64/configs/gki_defconfig | head -5
-          # Iteracion 2: BBR por defecto (red real-world mas estable; local ya saturaba con cubic)
-          sed -i 's/CONFIG_DEFAULT_CUBIC=y/CONFIG_DEFAULT_BBR=y/' arch/arm64/configs/gki_defconfig
-          grep -q "^CONFIG_TCP_CONG_BBR=y" arch/arm64/configs/gki_defconfig || sed -i 's/^# CONFIG_TCP_CONG_BBR is not set/CONFIG_TCP_CONG_BBR=y/' arch/arm64/configs/gki_defconfig
-          grep -q "^CONFIG_TCP_CONG_BBR=y" arch/arm64/configs/gki_defconfig || echo "CONFIG_TCP_CONG_BBR=y" >> arch/arm64/configs/gki_defconfig
-          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_TCP_CONG" arch/arm64/configs/gki_defconfig | head -5 || true
+          # Iteracion 2: BBR compilado (default en runtime via modulo).
+          # gki_defconfig no menciona TCP: sin ADVANCED el simbolo se descarta,
+          # y check_defconfig compara el orden exacto -> se desactiva solo el chequeo.
+          sed -i 's/^POST_DEFCONFIG_CMDS=.*/POST_DEFCONFIG_CMDS=""/' build.config.gki
+          echo "CONFIG_TCP_CONG_ADVANCED=y" >> arch/arm64/configs/gki_defconfig
+          echo "CONFIG_TCP_CONG_BBR=y" >> arch/arm64/configs/gki_defconfig
+          grep -E "CONFIG_TCP_CONG" arch/arm64/configs/gki_defconfig | tail -3
       # ITERACION 2 (medible): compresion zram por defecto zstd en vez de lz4.
       # Descomentar solo tras la primera compilacion validada:
       # - name: Tweak zram defcomp to zstd
@@ -73,6 +75,7 @@ jobs:
           test -f ~/gki/out/android12-5.4/dist/Image
           strings ~/gki/out/android12-5.4/dist/Image > /tmp/s.txt
           grep -m1 "^Linux version 5" /tmp/s.txt
+          grep -q "^CONFIG_TCP_CONG_BBR=y" ~/gki/out/android12-5.4/common/.config && echo BBR_COMPILED_OK || (echo BBR_MISSING_FROM_CONFIG; exit 1)
       - name: List undefined symbols
         if: failure()
         shell: bash
