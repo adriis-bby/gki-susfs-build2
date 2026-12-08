@@ -48,6 +48,11 @@ jobs:
           # ThinLTO: enlace ligero, rendimiento practico identico.
           sed -i 's/CONFIG_LTO_CLANG_FULL=y/CONFIG_LTO_CLANG_THIN=y/' arch/arm64/configs/gki_defconfig
           grep -E "CONFIG_LTO" arch/arm64/configs/gki_defconfig | head -5
+          # Iteracion 2: BBR por defecto (red real-world mas estable; local ya saturaba con cubic)
+          sed -i 's/CONFIG_DEFAULT_CUBIC=y/CONFIG_DEFAULT_BBR=y/' arch/arm64/configs/gki_defconfig
+          grep -q "^CONFIG_TCP_CONG_BBR=y" arch/arm64/configs/gki_defconfig || sed -i 's/^# CONFIG_TCP_CONG_BBR is not set/CONFIG_TCP_CONG_BBR=y/' arch/arm64/configs/gki_defconfig
+          grep -q "^CONFIG_TCP_CONG_BBR=y" arch/arm64/configs/gki_defconfig || echo "CONFIG_TCP_CONG_BBR=y" >> arch/arm64/configs/gki_defconfig
+          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_TCP_CONG" arch/arm64/configs/gki_defconfig | head -5 || true
       # ITERACION 2 (medible): compresion zram por defecto zstd en vez de lz4.
       # Descomentar solo tras la primera compilacion validada:
       # - name: Tweak zram defcomp to zstd
