@@ -44,6 +44,10 @@ jobs:
           git checkout -f tags/android12-5.4.254_r00
           cp "$GITHUB_WORKSPACE/scmversion.txt" ~/gki/common/.scmversion
           cat ~/gki/common/.scmversion; echo
+          # Full LTO revienta la RAM del runner en el enlace final (exit 143).
+          # ThinLTO: enlace ligero, rendimiento practico identico.
+          sed -i 's/CONFIG_LTO_CLANG_FULL=y/CONFIG_LTO_CLANG_THIN=y/' arch/arm64/configs/gki_defconfig
+          grep -E "CONFIG_LTO" arch/arm64/configs/gki_defconfig | head -5
       # ITERACION 2 (medible): compresion zram por defecto zstd en vez de lz4.
       # Descomentar solo tras la primera compilacion validada:
       # - name: Tweak zram defcomp to zstd
