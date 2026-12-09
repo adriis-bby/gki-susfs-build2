@@ -55,6 +55,9 @@ jobs:
           echo "CONFIG_TCP_CONG_ADVANCED=y" >> arch/arm64/configs/gki_defconfig
           echo "CONFIG_TCP_CONG_BBR=y" >> arch/arm64/configs/gki_defconfig
           grep -E "CONFIG_TCP_CONG" arch/arm64/configs/gki_defconfig | tail -3
+          # ADVANCED trae bic/westwood/htcp como modulos: actualizar lista oficial GKI
+          { printf "net/ipv4/tcp_bic.ko\nnet/ipv4/tcp_westwood.ko\nnet/ipv4/tcp_htcp.ko\n"; cat android/gki_aarch64_modules; } > /tmp/ml && mv /tmp/ml android/gki_aarch64_modules
+          head -5 android/gki_aarch64_modules
       # ITERACION 2 (medible): compresion zram por defecto zstd en vez de lz4.
       # Descomentar solo tras la primera compilacion validada:
       # - name: Tweak zram defcomp to zstd
